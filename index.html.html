@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Battery Charging Rate Optimization (Differential Calculus)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+
+    header h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.35rem;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.25rem;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 900px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+    }
+
+    .card h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.02rem;
+      color: var(--accent);
+    }
+
+    .control {
+      margin-bottom: 0.9rem;
+    }
+
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      margin-bottom: 0.3rem;
+      color: var(--text);
+    }
+
+    .control span.val {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .metric {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
+
+    .metric .label {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .metric .value {
+      font-size: 1.1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 0.2rem;
+    }
+
+    .formula-box {
+      background: var(--panel-2);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 0.75rem 0.9rem;
+      margin-top: 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      color: #e2e8f0;
+      overflow-x: auto;
+    }
+
+    canvas {
+      width: 100%;
+      height: 360px;
+      display: block;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: 0.65rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Smart Battery Charging Rate Optimizer</h1>
+    <p>Interactive simulation of dJ/dI = 0 rate control vs. Constant Current (CC) across State of Charge (SoC)</p>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Optimization Parameters</h2>
+
+      <div class="control">
+        <label>
+          <span>Charge Weight (α)</span>
+          <span class="val" id="alphaVal">2.50</span>
+        </label>
+        <input id="alpha" type="range" min="0.5" max="6.0" step="0.1" value="2.5" />
+      </div>
+
+      <div class="control">
+        <label>
+          <span>Heat Penalty Weight (β)</span>
+          <span class="val" id="betaVal">1.20</span>
+        </label>
+        <input id="beta" type="range" min="0.1" max="4.0" step="0.1" value="1.2" />
+      </div>
+
+      <div class="control">
+        <label>
+          <span>Current Stress Weight (γ)</span>
+          <span class="val" id="gammaVal">0.40</span>
+        </label>
+        <input id="gamma" type="range" min="0.0" max="2.0" step="0.05" value="0.4" />
+      </div>
+
+      <div class="control">
+        <label>
+          <span>Base Resistance R₀ (mΩ)</span>
+          <span class="val" id="r0Val">40</span>
+        </label>
+        <input id="r0" type="range" min="10" max="120" step="5" value="40" />
+      </div>
+
+      <div class="control">
+        <label>
+          <span>Max Safe Current I_max (A)</span>
+          <span class="val" id="imaxVal">5.0</span>
+        </label>
+        <input id="imax" type="range" min="1.0" max="10.0" step="0.5" value="5.0" />
+      </div>
+
+      <div class="formula-box">
+        Objective rate: f(I) = α·I − β·I²·R(SoC) − γ·I²<br />
+        ∂f/∂I = 0  ⇒  I*(SoC) = α / [ 2 · (β·R(SoC) + γ) ]
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Optimal Current vs. Constant Current (0% → 100% SoC)</h2>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="label">Opt. Heat Loss (arb.)</div>
+          <div class="value" id="optHeat" style="color: var(--accent-2);">—</div>
+        </div>
+        <div class="metric">
+          <div class="label">CC Heat Loss (arb.)</div>
+          <div class="value" id="ccHeat" style="color: var(--warn);">—</div>
+        </div>
+        <div class="metric">
+          <div class="label">Heat Saved vs. CC</div>
+          <div class="value" id="heatSaved">—</div>
+        </div>
+        <div class="metric">
+          <div class="label">Avg. Optimal Current</div>
+          <div class="value" id="avgCurrent" style="color: var(--accent);">—</div>
+        </div>
+      </div>
+
+      <canvas id="chart" width="800" height="360"></canvas>
+
+      <div class="legend">
+        <span><i class="dot" style="background:#38bdf8;"></i>Optimal Current I*(SoC)</span>
+        <span><i class="dot" style="background:#f59e0b;"></i>Constant Current (same total charge)</span>
+        <span><i class="dot" style="background:#ef4444;"></i>Relative Resistance R(SoC) shape</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const els = {
+      alpha: document.getElementById("alpha"),
+      beta: document.getElementById("beta"),
+      gamma: document.getElementById("gamma"),
+      r0: document.getElementById("r0"),
+      imax: document.getElementById("imax"),
+      alphaVal: document.getElementById("alphaVal"),
+      betaVal: document.getElementById("betaVal"),
+      gammaVal: document.getElementById("gammaVal"),
+      r0Val: document.getElementById("r0Val"),
+      imaxVal: document.getElementById("imaxVal"),
+      optHeat: document.getElementById("optHeat"),
+      ccHeat: document.getElementById("ccHeat"),
+      heatSaved: document.getElementById("heatSaved"),
+      avgCurrent: document.getElementById("avgCurrent"),
+      canvas: document.getElementById("chart")
+    };
+
+    const ctx = els.canvas.getContext("2d");
+
+    // Resistance rises moderately at very low SoC and rises more at high SoC
+    function resistanceOhm(soc) {
+      const r0Ohm = Number(els.r0.value) / 1000;
+      const shape = 1 + 0.35 * Math.pow(1 - soc, 2) + 0.95 * Math.pow(soc, 3);
+      return r0Ohm * shape;
+    }
+
+    function simulate() {
+      const alpha = Number(els.alpha.value);
+      const beta = Number(els.beta.value);
+      const gamma = Number(els.gamma.value);
+      const imax = Number(els.imax.value);
+
+      els.alphaVal.textContent = alpha.toFixed(2);
+      els.betaVal.textContent = beta.toFixed(2);
+      els.gammaVal.textContent = gamma.toFixed(2);
+      els.r0Val.textContent = Number(els.r0.value).toFixed(0);
+      els.imaxVal.textContent = imax.toFixed(1);
+
+      const steps = 200;
+      const ds = 1 / steps;
+      const optI = [];
+      const resArr = [];
+
+      let sumI = 0;
+      let optHeatSum = 0;
+
+      for (let i = 0; i <= steps; i++) {
+        const soc = i * ds;
+        const r = resistanceOhm(soc);
+        const denom = 2 * (beta * r + gamma);
+        let current = denom > 0 ? alpha / denom : imax;
+        current = Math.max(0, Math.min(imax, current));
+
+        optI.push(current);
+        resArr.push(r);
+
+        if (i < steps) {
+          sumI += current * ds;
+          optHeatSum += current * current * r * ds;
+        }
+      }
+
+      const ccCurrent = sumI; // Same total charge integral over SoC
+      let ccHeatSum = 0;
+      for (let i = 0; i < steps; i++) {
+        ccHeatSum += ccCurrent * ccCurrent * resArr[i] * ds;
+      }
+
+      const savedPct = ccHeatSum > 0 ? ((ccHeatSum - optHeatSum) / ccHeatSum) * 100 : 0;
+
+      els.optHeat.textContent = (optHeatSum * 1000).toFixed(2) + " mJ*";
+      els.ccHeat.textContent = (ccHeatSum * 1000).toFixed(2) + " mJ*";
+      els.heatSaved.textContent = (savedPct >= 0 ? "+" : "") + savedPct.toFixed(1) + "%";
+      els.heatSaved.style.color = savedPct >= 0 ? "#22c55e" : "#ef4444";
+      els.avgCurrent.textContent = ccCurrent.toFixed(2) + " A";
+
+      drawChart(optI, ccCurrent, resArr, imax);
+    }
+
+    function drawChart(optI, ccCurrent, resArr, imax) {
+      const w = els.canvas.width;
+      const h = els.canvas.height;
+      const pad = { top: 24, right: 56, bottom: 38, left: 52 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 5; g++) {
+        const y = pad.top + (plotH * g) / 5;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(pad.left + plotW, y);
+        ctx.stroke();
+
+        const ampLabel = (imax * (1 - g / 5)).toFixed(1);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px system-ui, sans-serif";
+        ctx.fillText(ampLabel + "A", 8, y + 4);
+      }
+
+      // X-axis SoC labels
+      for (let s = 0; s <= 100; s += 20) {
+        const x = pad.left + (plotW * s) / 100;
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px system-ui, sans-serif";
+        ctx.fillText(s + "%", x - 12, h - 12);
+      }
+
+      const maxR = Math.max(...resArr) * 1.1;
+      const minR = Math.min(...resArr) * 0.85;
+
+      // Resistance curve (right axis scale)
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 1.75;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      resArr.forEach((r, idx) => {
+        const x = pad.left + (plotW * idx) / (resArr.length - 1);
+        const normR = (r - minR) / Math.max(1e-9, maxR - minR);
+        const y = pad.top + plotH * (1 - normR);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Constant Current line
+      const ccY = pad.top + plotH * (1 - Math.min(1, ccCurrent / imax));
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, ccY);
+      ctx.lineTo(pad.left + plotW, ccY);
+      ctx.stroke();
+
+      // Optimal Current curve
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      optI.forEach((amp, idx) => {
+        const x = pad.left + (plotW * idx) / (optI.length - 1);
+        const y = pad.top + plotH * (1 - Math.min(1, amp / imax));
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    Object.values(els).forEach((el) => {
+      if (el && el.tagName === "INPUT") {
+        el.addEventListener("input", simulate);
+      }
+    });
+
+    simulate();
+  </script>
+</body>
+</html>
